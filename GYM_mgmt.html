@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Gym Management</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600&display=swap" rel="stylesheet">
+
+<style>
+body{
+ margin:0;
+ font-family:Poppins;
+ background:url('https://images.unsplash.com/photo-1517836357463-d25dfeac3438') no-repeat center/cover;
+ color:white;
+}
+
+/* GLASS CONTAINER */
+.container{
+ width:350px;
+ margin:100px auto;
+ padding:25px;
+ border-radius:15px;
+ background:rgba(255,255,255,0.1);
+ backdrop-filter:blur(12px);
+ text-align:center;
+}
+
+/* INPUT */
+input{
+ width:100%;
+ padding:12px;
+ margin:8px 0;
+ border:none;
+ border-radius:8px;
+ background:rgba(0,0,0,0.5);
+ color:white;
+}
+
+input::placeholder{
+ color:#ddd;
+}
+
+input:focus{
+ outline:none;
+ box-shadow:0 0 8px #3b82f6;
+}
+
+/* BUTTON */
+button{
+ width:100%;
+ padding:12px;
+ margin-top:5px;
+ border:none;
+ border-radius:8px;
+ background:linear-gradient(45deg,#3b82f6,#06b6d4);
+ color:white;
+ cursor:pointer;
+}
+
+/* DASHBOARD */
+.dashboard{
+ display:none;
+ padding:20px;
+}
+
+.card{
+ background:rgba(255,255,255,0.1);
+ backdrop-filter:blur(10px);
+ padding:15px;
+ margin:15px 0;
+ border-radius:12px;
+}
+
+.hidden{display:none;}
+
+.list div{
+ padding:8px;
+ border-bottom:1px solid rgba(255,255,255,0.2);
+}
+
+.receipt{
+ background:rgba(0,0,0,0.5);
+ padding:10px;
+ margin:5px 0;
+ border-radius:6px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div class="container" id="authBox">
+<h2>Gym Login</h2>
+<input id="email" placeholder="Email">
+<input id="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<button onclick="signup()">Signup</button>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="dashboard">
+
+<h2>🏋️ Dashboard</h2>
+
+<!-- ADMIN -->
+<div id="adminPanel" class="hidden">
+
+<div class="card">
+<h3>Add Member</h3>
+<input id="mname" placeholder="Name">
+<input id="mage" placeholder="Age">
+<input id="mcontact" placeholder="Contact">
+<button onclick="addMember()">Add</button>
+</div>
+
+<div class="card">
+<h3>Members</h3>
+<input id="search" placeholder="Search" onkeyup="searchMember()">
+<div id="membersList" class="list"></div>
+</div>
+
+<div class="card">
+<h3>Create Bill</h3>
+<input id="memberId" placeholder="Member Email">
+<input id="amount" placeholder="Amount">
+<button onclick="createBill()">Create</button>
+</div>
+
+<div class="card">
+<h3>Assign Package</h3>
+<input id="pkgMember" placeholder="Member Email">
+<input id="pkgName" placeholder="Package">
+<button onclick="assignPackage()">Assign</button>
+</div>
+
+<div class="card">
+<h3>Diet Plan</h3>
+<input id="dietMember" placeholder="Member Email">
+<input id="dietPlan" placeholder="Diet Plan">
+<button onclick="addDiet()">Save</button>
+</div>
+
+<div class="card">
+<h3>Supplement Store</h3>
+<input id="product" placeholder="Product">
+<input id="price" placeholder="Price">
+<button onclick="addProduct()">Add</button>
+</div>
+
+<div class="card">
+<button onclick="sendNotification()">Send Notification</button>
+</div>
+
+<div class="card">
+<button onclick="exportData()">Export Report</button>
+</div>
+
+</div>
+
+<!-- MEMBER -->
+<div id="memberPanel" class="hidden">
+
+<div class="card">
+<h3>🧾 My Bills</h3>
+<div id="billList"></div>
+</div>
+
+<div class="card">
+<h3>🔔 Notifications</h3>
+<div id="notiList"></div>
+</div>
+
+</div>
+
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
+
+const firebaseConfig={
+ apiKey:"AIzaSyBJ638MV5AXO_5A921U_g9Wx8fpNCFpeo8",
+ authDomain:"gymmanagement-45a26.firebaseapp.com",
+ projectId:"gymmanagement-45a26"
+};
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
+
+let currentUser="";
+let allMembers=[];
+
+// LOGIN
+window.login=async()=>{
+ await signInWithEmailAndPassword(auth,email.value,password.value);
+
+ currentUser=email.value;
+
+ authBox.style.display="none";
+ dashboard.style.display="block";
+
+ adminPanel.classList.add("hidden");
+ memberPanel.classList.add("hidden");
+
+ if(password.value==="adminuser"){
+  adminPanel.classList.remove("hidden");
+  loadMembers();
+ } else {
+  memberPanel.classList.remove("hidden");
+  loadBills();
+  loadNotifications();
+ }
+};
+
+// SIGNUP
+window.signup=async()=>{
+ await createUserWithEmailAndPassword(auth,email.value,password.value);
+ alert("Signup done");
+};
+
+// ADD MEMBER
+window.addMember=async()=>{
+ if(!mname.value.trim()) return alert("Enter name");
+
+ await addDoc(collection(db,"members"),{
+  name:mname.value,
+  age:mage.value,
+  contact:mcontact.value
+ });
+
+ alert("Added");
+ loadMembers();
+};
+
+// LOAD MEMBERS
+window.loadMembers=async()=>{
+ let snap=await getDocs(collection(db,"members"));
+ membersList.innerHTML="";
+ allMembers=[];
+
+ snap.forEach(d=>{
+  let data=d.data();
+  data.id=d.id;
+  allMembers.push(data);
+
+  membersList.innerHTML+=`
+  <div>
+    ${data.name}
+    <button onclick="del('${data.id}')">X</button>
+  </div>`;
+ });
+};
+
+// DELETE
+window.del=async(id)=>{
+ await deleteDoc(doc(db,"members",id));
+ loadMembers();
+};
+
+// SEARCH
+window.searchMember=()=>{
+ let v=search.value.toLowerCase();
+ membersList.innerHTML="";
+ allMembers.filter(m=>m.name.toLowerCase().includes(v))
+ .forEach(m=>{
+  membersList.innerHTML+=`<div>${m.name}</div>`;
+ });
+};
+
+// BILL
+window.createBill=async()=>{
+ await addDoc(collection(db,"bills"),{
+  memberId:memberId.value,
+  amount:amount.value,
+  date:new Date().toLocaleString()
+ });
+ alert("Bill Created");
+};
+
+// LOAD BILLS
+window.loadBills=async()=>{
+ let snap=await getDocs(collection(db,"bills"));
+ billList.innerHTML="";
+ snap.forEach(d=>{
+  let data=d.data();
+  if(data.memberId===currentUser){
+    billList.innerHTML+=`
+    <div class="receipt">
+      ₹${data.amount}<br>${data.date}
+    </div>`;
+  }
+ });
+};
+
+// NOTIFICATIONS
+window.sendNotification=async()=>{
+ await addDoc(collection(db,"notifications"),{
+  message:"Monthly Fee Due"
+ });
+ alert("Sent");
+};
+
+window.loadNotifications=async()=>{
+ let snap=await getDocs(collection(db,"notifications"));
+ notiList.innerHTML="";
+ snap.forEach(d=>{
+  notiList.innerHTML+=`<div>${d.data().message}</div>`;
+ });
+};
+
+// EXTRA
+window.assignPackage=async()=>{
+ await addDoc(collection(db,"packages"),{
+  member:pkgMember.value,
+  package:pkgName.value
+ });
+ alert("Assigned");
+};
+
+window.addDiet=async()=>{
+ await addDoc(collection(db,"diet"),{
+  member:dietMember.value,
+  plan:dietPlan.value
+ });
+ alert("Saved");
+};
+
+window.addProduct=async()=>{
+ await addDoc(collection(db,"products"),{
+  name:product.value,
+  price:price.value
+ });
+ alert("Added");
+};
+
+window.exportData=async()=>{
+ let snap=await getDocs(collection(db,"members"));
+ let data=[];
+ snap.forEach(d=>data.push(d.data()));
+ alert(JSON.stringify(data));
+};
+
+</script>
+
+</body>
+</html>
